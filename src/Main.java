@@ -1,7 +1,9 @@
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -21,6 +23,8 @@ public class Main {
     private final Map<String, String> accounts = new HashMap<>();
     private int greetCount = 0;
     private String loggedInUser = null;
+    private final CardLayout cardLayout = new CardLayout();
+    private final JPanel cardPanel = new JPanel(cardLayout);
 
     public static void main(String[] args) {
         try {
@@ -40,9 +44,20 @@ public class Main {
 
         accounts.put("student", "1234");
 
-        JLabel header = new JLabel("Please log in to start.");
+        JLabel header = new JLabel(getMainHeaderText());
         header.setFont(new Font("Segoe UI", Font.BOLD, 16));
         header.setBorder(BorderFactory.createEmptyBorder(12, 12, 8, 12));
+
+        JPanel navPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        navPanel.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 8));
+        JButton navMainButton = new JButton("Main");
+        JButton navForgotButton = new JButton("Forgot Password");
+        JButton navAboutButton = new JButton("About");
+        JButton navHelpButton = new JButton("Help");
+        navPanel.add(navMainButton);
+        navPanel.add(navForgotButton);
+        navPanel.add(navAboutButton);
+        navPanel.add(navHelpButton);
 
         JTextField usernameField = new JTextField();
         usernameField.setPreferredSize(new Dimension(160, 28));
@@ -52,6 +67,7 @@ public class Main {
 
         JButton loginButton = new JButton("Login");
         JButton registerButton = new JButton("Register");
+        JButton forgotButton = new JButton("Forgot Password");
 
         JLabel authStatus = new JLabel("Default account: student / 1234");
         authStatus.setForeground(new Color(60, 90, 60));
@@ -115,6 +131,12 @@ public class Main {
         authGbc.gridwidth = 3;
         authGbc.insets = new Insets(2, 0, 0, 0);
         authPanel.add(authStatus, authGbc);
+
+        authGbc.gridx = 0;
+        authGbc.gridy = 3;
+        authGbc.gridwidth = 3;
+        authGbc.insets = new Insets(6, 0, 0, 0);
+        authPanel.add(forgotButton, authGbc);
 
         JPanel formPanel = new JPanel(new GridBagLayout());
         formPanel.setBorder(BorderFactory.createEmptyBorder(4, 12, 12, 12));
@@ -181,7 +203,7 @@ public class Main {
                 loggedInUser = username;
                 authStatus.setText("Logged in as: " + username);
                 authStatus.setForeground(new Color(25, 85, 15));
-                header.setText("Welcome, " + username + "! Type your name and press Greet.");
+                header.setText(getMainHeaderText());
                 nameField.setEnabled(true);
                 greetButton.setEnabled(true);
                 nameField.requestFocusInWindow();
@@ -211,15 +233,75 @@ public class Main {
             authStatus.setForeground(new Color(25, 85, 15));
         });
 
-        frame.getContentPane().setLayout(new BorderLayout());
-        frame.getContentPane().add(header, BorderLayout.NORTH);
-        JPanel centerPanel = new JPanel(new BorderLayout());
-        centerPanel.add(authPanel, BorderLayout.NORTH);
-        centerPanel.add(formPanel, BorderLayout.CENTER);
-        frame.getContentPane().add(centerPanel, BorderLayout.CENTER);
+        ForgotPasswordPanel forgotPasswordPanel = new ForgotPasswordPanel(
+                (username, newPassword, confirmPassword) -> {
+                    if (username.isEmpty() || newPassword.isEmpty() || confirmPassword.isEmpty()) {
+                        return "Please fill out all fields.";
+                    }
+                    if (!accounts.containsKey(username)) {
+                        return "No account found for that username.";
+                    }
+                    if (!newPassword.equals(confirmPassword)) {
+                        return "Passwords do not match.";
+                    }
+                    accounts.put(username, newPassword);
+                    return null;
+                },
+                () -> {
+                    cardLayout.show(cardPanel, "MAIN");
+                    header.setText(getMainHeaderText());
+                }
+        );
 
-        frame.setSize(560, 320);
+        AboutPanel aboutPanel = new AboutPanel();
+        HelpPanel helpPanel = new HelpPanel();
+
+        JPanel mainPanel = new JPanel(new BorderLayout());
+        mainPanel.add(authPanel, BorderLayout.NORTH);
+        mainPanel.add(formPanel, BorderLayout.CENTER);
+
+        cardPanel.add(mainPanel, "MAIN");
+        cardPanel.add(forgotPasswordPanel, "FORGOT");
+        cardPanel.add(aboutPanel, "ABOUT");
+        cardPanel.add(helpPanel, "HELP");
+
+        navMainButton.addActionListener(event -> {
+            cardLayout.show(cardPanel, "MAIN");
+            header.setText(getMainHeaderText());
+        });
+        navForgotButton.addActionListener(event -> {
+            cardLayout.show(cardPanel, "FORGOT");
+            header.setText("Reset your password");
+        });
+        navAboutButton.addActionListener(event -> {
+            cardLayout.show(cardPanel, "ABOUT");
+            header.setText("About this demo");
+        });
+        navHelpButton.addActionListener(event -> {
+            cardLayout.show(cardPanel, "HELP");
+            header.setText("Need some help?");
+        });
+        forgotButton.addActionListener(event -> {
+            cardLayout.show(cardPanel, "FORGOT");
+            header.setText("Reset your password");
+        });
+
+        frame.getContentPane().setLayout(new BorderLayout());
+        JPanel topPanel = new JPanel(new BorderLayout());
+        topPanel.add(header, BorderLayout.NORTH);
+        topPanel.add(navPanel, BorderLayout.SOUTH);
+        frame.getContentPane().add(topPanel, BorderLayout.NORTH);
+        frame.getContentPane().add(cardPanel, BorderLayout.CENTER);
+
+        frame.setSize(600, 360);
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
+    }
+
+    private String getMainHeaderText() {
+        if (loggedInUser == null) {
+            return "Please log in to start.";
+        }
+        return "Welcome, " + loggedInUser + "! Type your name and press Greet.";
     }
 }
